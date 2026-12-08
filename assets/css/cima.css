@@ -745,3 +745,16 @@ svg.hist rect{fill:var(--data);opacity:.85}svg.hist .ax{stroke:var(--line);strok
 @media (max-width:640px){.pr-sw{grid-template-columns:1fr}.pr-sw dt{margin-top:4px}}
 .tbl.mx{table-layout:fixed;width:100%}.tbl.mx td,.tbl.mx th{font-family:var(--f-body);text-align:left;white-space:normal}.mx-b{font-family:var(--f-body)}
 .tbl.mx th:first-child,.tbl.mx td:first-child{width:28%}
+/* v1.3.1 · aviso de novedades */
+.modal.news{width:min(620px,100%);max-height:min(86vh,760px);overflow:auto}.modal.news .eyebrow{margin:0}
+.news-v h3{margin:4px 0 6px;font-size:17px}.news-v ul{margin:0 0 8px;padding-left:20px;display:grid;gap:4px}
+.foot a{color:inherit;text-decoration:underline}
+
+/* v1.4 */
+.btn-row.corte{align-items:center;margin:4px 0 14px}.btn-row.corte .inp{width:auto}
+.cert-upd{font-size:13px;opacity:.8}
+.cert-tbl td .btn-sm{white-space:nowrap}
+@media print{.cert-upd{opacity:1}}
+.cert-tbl th,.cert-tbl td{padding:6px 7px}.cert-tbl th:nth-child(3),.cert-tbl .cert-row td:nth-child(1),.cert-tbl .cert-row td:nth-child(3){font-family:var(--f-body);text-align:left}
+.cert-tbl .cert-ver{font-family:var(--f-body);font-weight:600;white-space:nowrap;color:var(--data)}
+@media print{.cert-det-page{padding:9mm 12mm}.cert-det-page .tbl th,.cert-det-page .tbl td{padding:3px 8px}.cert-det-page .note{font-size:11px;margin:6px 0 0}}

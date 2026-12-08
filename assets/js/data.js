@@ -64,6 +64,7 @@ function remoteApi(){
     async markSuggestionsSeen(){await sb.rpc('marcar_sugerencias_vistas');},
     async imageUrl(path){if(!path)return null;const {data,error}=await sb.storage.from('capturas').createSignedUrl(path,3600);if(error)throw error;return data.signedUrl;},
     async verify(code){const d=chk(await sb.rpc('verificar_certificado',{p_code:code}));return d&&d[0]||null;},
+    async changePassword(pw){const{error}=await sb.auth.updateUser({password:pw});if(error)throw error;},
     async syncCatalog(rows){chk(await sb.from('subjects').upsert(rows));},
   };
 }
@@ -106,7 +107,8 @@ function localApi(){
       const avg=k=>Math.round(detalle.reduce((a,d)=>a+ +d[k],0)/detalle.length*100)/100;
       const c={code:`CIMA-${r4()}-${r4()}`,user_id:me(),subject_id:sid,nombre:p.nombre,materia:s.nombre,promedio:avg('mejor'),promedio_primer:avg('primera'),temas:s.topics.length,version:CFG.version||'',detalle,temas_req:s.topics,issued_at:new Date().toISOString()};
       db.certificates.push(c);save();return c;},
-    async verify(code){return db.certificates.find(c=>c.code===code.trim().toUpperCase())||null;},
+    async verify(code){const c=db.certificates.find(c=>c.code===code.trim().toUpperCase());if(!c)return null;const L=certLive(db.attempts,c.user_id,c.subject_id);return{...c,...L,actualizado_al:new Date().toISOString(),temas_emision:c.temas};},
+    async changePassword(pw){if(String(pw).length<8)throw new Error('Password should be at least 8 characters');const u=db.users.find(x=>x.id===me());if(!u)throw new Error('Sin sesión');u.password=pw;save();},
     async resetPassword(uid,clave){if(!isDoc())throw new Error('Solo el docente puede restablecer contraseñas');if(String(clave).length<8)throw new Error('La contraseña debe tener al menos 8 caracteres');const u=db.users.find(x=>x.id===uid);if(!u)throw new Error('No se encontró la cuenta');u.password=clave;save();},
     async addSuggestion(row,blob){let imagen=null;if(blob){imagen=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(blob);});}
       db.sugerencias=db.sugerencias||[];const r={id:uuid(),user_id:me(),estado:'nueva',respuesta:null,visto:true,created_at:new Date().toISOString(),updated_at:new Date().toISOString(),...row,imagen};db.sugerencias.unshift(r);save();return r;},

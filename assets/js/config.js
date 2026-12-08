@@ -10,7 +10,7 @@ window.CIMA_CONFIG = {
   supabaseUrl: 'https://kxowpfkmimtwusbpsvov.supabase.co',
   supabaseKey: 'sb_publishable_-GOaNVGfDbtri33OVe4xLg_jf0jUsuU',
 
-  version: '1.3',
+  version: '1.4',
   docenteNombre: 'Ing. Héctor Espinoza',
   carrera: 'Alimentos',
   institucion: 'ULEAM',
@@ -19,6 +19,15 @@ window.CIMA_CONFIG = {
   proximamente: [],
 
   novedades: [
+    { v: '1.4', fecha: 'diciembre de 2026', items: [
+      'Tu certificado se actualiza solo: muestra tus mejores notas hasta hoy y la fecha de actualización.',
+      'Si una materia suma temas, tu certificado queda "por completar" y te indica qué temas faltan. La calificación final aparece cuando los apruebes todos.',
+      'Ya puedes cambiar tu contraseña en Mi perfil.'
+    ]},
+    { v: '1.3.1', fecha: 'noviembre de 2026', items: [
+      'Al entrar después de una actualización, CIMA te muestra este aviso con las novedades.',
+      'Todas las novedades están en el enlace Novedades, al pie de cada página.'
+    ]},
     { v: '1.3', fecha: 'noviembre de 2026', items: [
       'Sugerencias de repaso: si fallas un paso (hipótesis, supuestos, cálculo, decisión) o no apruebas un tema, CIMA te recomienda qué tema previo repasar.',
       'Cada tema muestra qué conviene dominar antes.',

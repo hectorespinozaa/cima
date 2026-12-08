@@ -141,7 +141,7 @@ function runQuiz(mod,box){
 /* ---------------- Rutas ---------------- */
 let REDRAW=null;
 const PRAC=new Set(['practica','materia','tema','logros','certificados','certificado','buzon']);
-const PUBLIC=new Set(['','inicio','ingresar','registro','verificar','certificado','acerca']);
+const PUBLIC=new Set(['','inicio','ingresar','registro','verificar','certificado','acerca','novedades']);
 function parse(){const h=(location.hash||'#/').replace(/^#\/?/,'');const p=h.split('/').map(decodeURIComponent);return{name:p[0]||'',args:p.slice(1)};}
 const go=h=>{if(location.hash===h)route();else location.hash=h;};
 async function route(){
@@ -151,10 +151,10 @@ async function route(){
   if(S.user&&(name==='ingresar'||name==='registro')){go('#/');return;}
   main.innerHTML='';renderTop(name);
   if(S.user&&S.profile?.rol==='docente'&&PRAC.has(name))main.append(el(`<div class="prac-bar no-print"><span><b>Modo práctica</b> · ves CIMA como un estudiante. Tus resultados no aparecen en el dashboard.</span><span class="prac-links"><a href="#/practica">Inicio de práctica</a><a href="#/logros">Logros</a><a href="#/certificados">Certificados</a><a href="#/buzon">Buzón</a><a class="btn btn-sm" href="#/">← Volver al Dashboard</a></span></div>`));
-  const v={'':S.user?(S.profile?.rol==='docente'?viewDocente:viewHome):viewLanding,inicio:viewLanding,ingresar:m=>viewAuth(m,'in'),registro:m=>viewAuth(m,'up'),materia:viewSubject,tema:viewTopic,practica:viewHome,buzon:viewBuzon,logros:viewLogros,certificados:viewCerts,certificado:viewCert,verificar:viewVerify,acerca:viewAcerca,docente:viewDocente,perfil:viewPerfil}[name]||viewNotFound;
+  const v={'':S.user?(S.profile?.rol==='docente'?viewDocente:viewHome):viewLanding,inicio:viewLanding,ingresar:m=>viewAuth(m,'in'),registro:m=>viewAuth(m,'up'),materia:viewSubject,tema:viewTopic,practica:viewHome,buzon:viewBuzon,logros:viewLogros,certificados:viewCerts,certificado:viewCert,verificar:viewVerify,acerca:viewAcerca,novedades:viewNovedades,docente:viewDocente,perfil:viewPerfil}[name]||viewNotFound;
   const sid=name==='materia'||name==='tema'?args[0]:null;
   setContext(sid);
-  try{await v(main,...args);bindInstall();}catch(e){console.error(e);main.innerHTML=`<div class="view"><div class="panel"><h2>Algo salió mal</h2><p>${esc(errMsg(e))}</p><p><a href="#/">Volver al inicio</a></p></div></div>`;}
+  try{await v(main,...args);bindInstall();showNews();}catch(e){console.error(e);main.innerHTML=`<div class="view"><div class="panel"><h2>Algo salió mal</h2><p>${esc(errMsg(e))}</p><p><a href="#/">Volver al inicio</a></p></div></div>`;}
   window.scrollTo({top:0,behavior:'auto'});
   const t=$('#main h1');document.title=(t?t.textContent+' · ':'')+'CIMA';
 }
@@ -176,7 +176,7 @@ function renderTop(active){
 }
 
 /* ---------------- Vistas públicas ---------------- */
-function footer(){return`<footer class="foot"><div>${ICON(26)}<span><b>CIMA v${esc(CFG.version)}</b> · Calidad · Industria · Matemática · Alimentos</span></div><div>Desarrollado por <b>${esc(CFG.docenteNombre)}</b>, docente de la carrera de ${esc(CFG.carrera)}, ${esc(CFG.institucion)}.</div></footer>`;}
+function footer(){return`<footer class="foot"><div>${ICON(26)}<span><b>CIMA v${esc(CFG.version)}</b> · Calidad · Industria · Matemática · Alimentos · <a href="#/novedades">Novedades</a></span></div><div>Desarrollado por <b>${esc(CFG.docenteNombre)}</b>, docente de la carrera de ${esc(CFG.carrera)}, ${esc(CFG.institucion)}.</div></footer>`;}
 function viewLanding(main){
   const subs=[...CIMA.subjects].sort((a,b)=>a.orden-b.orden);
   main.append(el(`<div class="view landing">
@@ -224,10 +224,22 @@ async function viewVerify(main,code){
   main.append(el(`<div class="view"><header class="head"><p class="eyebrow">Verificación pública</p><h1>Verificar un certificado</h1><p class="lead">Escribe el código que aparece en el certificado (por ejemplo CIMA-7K2D-Q9XA).</p></header>
    <section class="panel"><form id="vf" class="ctrls" novalidate><label class="ctrl" style="flex-basis:280px"><span>Código</span><input class="inp mono" id="v-c" value="${esc(code||'')}" autocomplete="off"></label><button class="btn">Verificar</button></form><div id="v-r"></div></section>${footer()}</div>`));
   const run=async()=>{const c=$('#v-c').value.trim();if(!c)return;const r=$('#v-r');r.innerHTML='<p class="note">Consultando…</p>';
-    try{const d=await API.verify(c);r.innerHTML=d?`<div class="verdict ok"><b>Certificado válido.</b> ${esc(d.nombre)} aprobó <b>${esc(d.materia)}</b> en CIMA (${d.temas} temas, calificación final ${fmt(+d.promedio,2)} / 10) el ${fmtDate(d.issued_at)}${d.version?`, con CIMA ${esc(verTxt(d.version))}`:''}. <a href="#/certificado/${esc(d.code)}">Ver certificado</a></div>`:'<div class="verdict bad"><b>No encontramos ese código.</b> Revisa que esté escrito exactamente como aparece en el certificado.</div>';}
+    try{const d=await API.verify(c);r.innerHTML=d?(d.completo===false?`<div class="verdict"><b>Certificado válido, por completar.</b> ${esc(d.nombre)} lo obtuvo en <b>${esc(d.materia)}</b> el ${fmtDate(d.issued_at)}, pero la materia sumó temas: tiene ${d.aprobados} de ${d.temas} aprobados. <a href="#/certificado/${esc(d.code)}">Ver certificado</a></div>`:`<div class="verdict ok"><b>Certificado válido.</b> ${esc(d.nombre)} aprobó <b>${esc(d.materia)}</b> en CIMA (${d.temas} temas, calificación final ${fmt(+d.promedio,2)} / 10${d.actualizado_al?`, actualizada al ${esc(fmtStamp(d.actualizado_al))}`:''}). Emitido el ${fmtDate(d.issued_at)}${d.version?` con CIMA ${esc(verTxt(d.version))}`:''}. <a href="#/certificado/${esc(d.code)}">Ver certificado</a></div>`):'<div class="verdict bad"><b>No encontramos ese código.</b> Revisa que esté escrito exactamente como aparece en el certificado.</div>';}
     catch(e){r.innerHTML=`<div class="verdict bad">${esc(errMsg(e))}</div>`;}};
   $('#vf').addEventListener('submit',e=>{e.preventDefault();run();});if(code)run();
 }
+/* ---------- Novedades: aviso al entrar después de una actualización ---------- */
+const NEWS_KEY='cima-novedades-vistas';
+const verCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d;}return 0;};
+const newsList=list=>list.map(n=>`<section class="news-v"><h3>v${esc(n.v)} <span class="note">${esc(n.fecha||'')}</span></h3><ul>${n.items.map(i=>`<li>${esc(i)}</li>`).join('')}</ul></section>`).join('');
+function showNews(){if(!S.user||document.getElementById('news-ov'))return;let seen=null;try{seen=localStorage.getItem(NEWS_KEY);}catch(_){return;}
+  if(seen===CFG.version)return;const all=CFG.novedades||[];const list=(seen?all.filter(n=>verCmp(n.v,seen)>0):all.slice(0,2)).slice(0,3);
+  const done=()=>{try{localStorage.setItem(NEWS_KEY,CFG.version);}catch(_){}};if(!list.length){done();return;}
+  const ov=el(`<div class="modal-ov" id="news-ov" role="dialog" aria-modal="true" aria-labelledby="news-h"><div class="modal panel news"><p class="eyebrow">CIMA se actualizó</p><h2 id="news-h">Lo nuevo en CIMA v${esc(CFG.version)}</h2>${newsList(list)}
+    <div class="btn-row"><button type="button" class="btn" id="news-ok">Entendido</button><a class="btn btn-ghost" href="#/novedades" id="news-all">Ver todas las novedades</a></div></div></div>`);
+  document.body.append(ov);document.body.classList.add('modal-open');const close=()=>{done();ov.remove();document.body.classList.remove('modal-open');};
+  $('#news-ok').onclick=close;$('#news-all').addEventListener('click',close);ov.addEventListener('click',e=>{if(e.target===ov)close();});setTimeout(()=>$('#news-ok')?.focus({preventScroll:true}),50);}
+function viewNovedades(main){main.append(el(`<div class="view"><header class="head"><p class="eyebrow">Novedades</p><h1>Qué cambió en CIMA</h1><p class="lead">Versión actual: ${esc(CFG.version)}. Aquí está todo lo que se ha ido agregando, de lo más reciente a lo más antiguo.</p></header><section class="panel">${newsList(CFG.novedades||[])}</section>${footer()}</div>`));}
 function viewAcerca(main){
   main.append(el(`<div class="view"><header class="head"><p class="eyebrow">Acerca de</p><h1>¿Qué es CIMA?</h1><p class="lead">Una plataforma para practicar las materias numéricas de la carrera de ${esc(CFG.carrera)} con simuladores y pruebas que cambian en cada intento.</p></header>
    <section class="acerca-grid"><div class="panel">${WORDMARK}</div><div class="idea"><h2>El nombre</h2>
@@ -265,7 +277,7 @@ function viewHome(main){
   const eb=earned(S.attempts,S.sessions,S.certs);
   main.append(el(`<div class="view"><header class="head"><p class="eyebrow">Hola, ${esc((S.profile?.nombre||'').split(' ')[0])}</p><h1>Tu ascenso</h1></header>
    ${levelCard()}${cont}${installCard()}
-   <section class="grid-sec"><h2>Materias</h2><div class="cards subj">${subs.map(s=>{const p=subjectProgress(s.id,S.attempts);return`<a class="card" href="#/materia/${s.id}"><span class="card-top"><span class="num">${esc(s.nivel)}</span><span class="chip ${p.ok===p.total&&p.total?'ok':p.ok?'mid':''}">${p.ref?'refuerzo · ':''}${p.ok}/${p.total}</span></span><span class="card-title">${esc(s.nombre)}</span><span class="card-desc">${esc(s.descripcion)}</span><span class="pbar"><span style="width:${Math.round(p.pct*100)}%"></span></span></a>`;}).join('')}</div></section>
+   <section class="grid-sec"><h2>Materias</h2><div class="cards subj">${subs.map(s=>{const p=subjectProgress(s.id,S.attempts),pc=!p.ref&&p.ok<p.total&&S.certs.some(x=>x.subject_id===s.id);return`<a class="card" href="#/materia/${s.id}"><span class="card-top"><span class="num">${esc(s.nivel)}</span><span class="chip ${p.ok===p.total&&p.total?'ok':p.ok?'mid':''}">${p.ref?'refuerzo · ':''}${pc?'certificado por completar · ':''}${p.ok}/${p.total}</span></span><span class="card-title">${esc(s.nombre)}</span><span class="card-desc">${esc(s.descripcion)}</span><span class="pbar"><span style="width:${Math.round(p.pct*100)}%"></span></span></a>`;}).join('')}</div></section>
    <section class="grid-sec"><div class="sec-row"><h2>Insignias</h2><a href="#/logros">Ver todas →</a></div><div class="badges mini">${BADGES.filter(x=>eb.has(x.id)).slice(-6).map(x=>`<div class="bdg on">${badgeSvg(x.ic,true)}<b>${x.n}</b></div>`).join('')||'<p class="note">Aún no tienes insignias. Termina tu primera prueba para ganar “Primer paso”.</p>'}</div></section>
    ${footer()}</div>`));
 }
@@ -328,16 +340,25 @@ function viewCerts(main){
   const subs=[...CIMA.subjects].filter(s=>CIMA.reqTopics(s.id).length).sort((a,b)=>a.orden-b.orden);
   main.append(el(`<div class="view"><header class="head"><p class="eyebrow">Certificados</p><h1>Tus certificados</h1><p class="lead">Obtienes el certificado de una materia cuando apruebas <b>todos</b> sus temas con ${APROB} o más. Cada certificado tiene un código que cualquiera puede verificar.</p></header>
    <div class="cards">${subs.map(s=>{const p=subjectProgress(s.id,S.attempts),c=S.certs.find(x=>x.subject_id===s.id);
-     return`<div class="card static cert-card"><span class="card-top"><span class="num">${esc(s.nivel)}</span><span class="chip ${c?'ok':p.ok===p.total?'mid':''}">${c?'obtenido':`${p.ok}/${p.total}`}</span></span><span class="card-title">${esc(s.nombre)}</span><span class="pbar"><span style="width:${Math.round(p.pct*100)}%"></span></span>
-     ${c?`<a class="btn" href="#/certificado/${c.code}">Ver certificado</a>`:p.ok===p.total&&p.total?`<button type="button" class="btn" data-emit="${s.id}">Obtener certificado</button>`:`<span class="note">Te faltan ${p.total-p.ok} tema${p.total-p.ok===1?'':'s'} por aprobar.</span>`}</div>`;}).join('')}</div>
+     const inc=c&&p.ok<p.total,miss=inc?CIMA.reqTopics(s.id).filter(t=>(bestMap(S.attempts)[s.id+'/'+t.id]??0)<APROB):[];
+     return`<div class="card static cert-card"><span class="card-top"><span class="num">${esc(s.nivel)}</span><span class="chip ${c&&!inc?'ok':inc||p.ok===p.total?'mid':''}">${c?(inc?`por completar · ${p.ok}/${p.total}`:'obtenido'):`${p.ok}/${p.total}`}</span></span><span class="card-title">${esc(s.nombre)}</span><span class="pbar"><span style="width:${Math.round(p.pct*100)}%"></span></span>
+     ${inc?`<p class="note">La materia sumó temas. Tu certificado se completa cuando apruebes: ${miss.map(t=>`<a href="#/tema/${s.id}/${t.id}">${esc(t.n)} ${esc(t.short)}</a>`).join(', ')}.</p><a class="btn btn-ghost" href="#/certificado/${c.code}">Ver certificado</a>`:c?`<a class="btn" href="#/certificado/${c.code}">Ver certificado</a>`:p.ok===p.total&&p.total?`<button type="button" class="btn" data-emit="${s.id}">Obtener certificado</button>`:`<span class="note">Te faltan ${p.total-p.ok} tema${p.total-p.ok===1?'':'s'} por aprobar.</span>`}</div>`;}).join('')}</div>
    <p class="err" id="c-err" hidden></p>${footer()}</div>`));
   main.querySelectorAll('[data-emit]').forEach(b=>b.addEventListener('click',async()=>{b.disabled=true;b.textContent='Emitiendo…';
     try{if(!DEMO){await API.syncCatalog([catalogRow(b.dataset.emit)]).catch(()=>{});}const c=await API.emitCert(b.dataset.emit);S.certs.push(c);toast('<b>¡Felicitaciones!</b> Obtuviste tu certificado.','ok');go('#/certificado/'+c.code);}
     catch(e){const er=$('#c-err');er.textContent=errMsg(e);er.hidden=false;b.disabled=false;b.textContent='Obtener certificado';}}));
 }
+/* Certificado calculado en el momento (v1.4): mejores notas hasta 'hasta' sobre los temas que la materia pide hoy */
+function certLive(attempts,uid,sid,hasta){const lim=hasta||Infinity,ts=CIMA.reqTopics(sid);
+  const det=ts.map(t=>{const at=attempts.filter(a=>a.user_id===uid&&a.subject_id===sid&&a.topic_id===t.id&&+new Date(a.created_at)<=lim).sort((x,y)=>new Date(x.created_at)-new Date(y.created_at));
+    return{topic:t.id,primera:at.length?+at[0].score:null,mejor:at.length?Math.max(...at.map(a=>+a.score)):null,intentos:at.length};});
+  const ok=det.filter(d=>(d.mejor??0)>=APROB).length,avg=k=>{const v=det.filter(d=>d[k]!=null).map(d=>d[k]);return v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length*100)/100:null;};
+  return{detalle:det,temas:det.length,aprobados:ok,completo:ok===det.length&&det.length>0,promedio:ok===det.length&&det.length>0?avg('mejor'):null,promedio_primer:avg('primera')};}
+const fmtStamp=d=>new Date(d).toLocaleString('es-EC',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
 const catalogRow=sid=>({id:sid,nombre:CIMA.subject(sid).nombre,topics:CIMA.reqTopics(sid).map(t=>t.id),updated_at:new Date().toISOString()});
 async function viewCert(main,code){
-  let c=S.certs.find(x=>x.code===code);if(!c&&code){try{c=await API.verify(code);}catch(_){}}
+  let c=null;if(code){try{c=await API.verify(code);}catch(_){}}if(!c)c=S.certs.find(x=>x.code===code)||null;
+  const done=c&&c.completo!==false,upd=c&&c.actualizado_al?fmtStamp(c.actualizado_al):'';
   if(!c){main.append(el(`<div class="view"><div class="panel"><h1>Certificado no encontrado</h1><p>Revisa el código o <a href="#/verificar">verifícalo aquí</a>.</p></div></div>`));return;}
   const url=`${SITE()}#/verificar/${c.code}`;
   main.append(el(`<div class="view"><div class="cert-tools no-print"><a class="btn btn-ghost" href="${S.user?'#/certificados':'#/'}">← Volver</a><button type="button" class="btn" id="pr">Imprimir o guardar en PDF</button></div>
@@ -347,9 +368,9 @@ async function viewCert(main,code){
     <p class="cert-t">Certificado de logro</p>
     <p class="cert-s">Se otorga a</p>
     <p class="cert-name">${esc(c.nombre)}</p>
-    <p class="cert-s">por aprobar todos los temas de práctica de</p>
+    <p class="cert-s">${done?'por aprobar todos los temas de práctica de':'certificado por completar en'}</p>
     <p class="cert-subj">${esc(c.materia)}</p>
-    <p class="cert-s">${c.temas} temas aprobados · calificación final <b>${fmt(+c.promedio,2)} / 10</b> · ${fmtDate(c.issued_at)}${c.version?` · CIMA ${esc(verTxt(c.version))}`:''}</p>
+    <p class="cert-s">${done?`${c.temas} temas aprobados · calificación final <b>${fmt(+c.promedio,2)} / 10</b>`:`${c.aprobados} de ${c.temas} temas aprobados · calificación final <b>pendiente</b>`} · emitido el ${fmtDate(c.issued_at)}${c.version?` con CIMA ${esc(verTxt(c.version))}`:''}</p>${upd?`<p class="cert-s cert-upd">Calificaciones actualizadas al ${esc(upd)}</p>`:''}
     <div class="cert-foot"><div class="sign"><span class="line"></span><b>${esc(CFG.docenteNombre)}</b><span>Docente · carrera de ${esc(CFG.carrera)}</span></div>
     <div class="code"><span>Código de verificación</span><b>${esc(c.code)}</b><span>${esc(url)}</span></div></div>
    </div></article>${certDetailHtml(c)}</div>`));
@@ -358,14 +379,18 @@ async function viewCert(main,code){
 function certDetailHtml(c){if(!c.detalle||!c.detalle.length)return'';const sid=c.subject_id;
   const nm=tid=>{const t=sid?CIMA.topic(sid,tid):null;return t?`${t.n} ${t.title}`:tid;};
   return`<section class="cert-det-page"><div class="cert-det-head"><div><p class="cert-k">Detalle de calificaciones · ${esc(c.code)}</p><h2>${esc(c.nombre)} · ${esc(c.materia)}</h2></div>${ICON(40)}</div>
-   <table class="tbl cert-dt"><thead><tr><th>Tema</th><th>Nota del primer intento</th><th>Mejor nota</th><th>Intentos</th></tr></thead><tbody>${c.detalle.map(d=>`<tr><td>${esc(nm(d.topic))}</td><td>${d.primera!=null?fmt(+d.primera,1):'—'}</td><td><b>${d.mejor!=null?fmt(+d.mejor,1):'—'}</b></td><td>${d.intentos??0}</td></tr>`).join('')}</tbody>
-   <tfoot><tr><td>Promedios · <b>la calificación final es el promedio de las mejores notas</b></td><td>${c.promedio_primer!=null?fmt(+c.promedio_primer,2):'—'}</td><td><b>${fmt(+c.promedio,2)}</b></td><td>${c.detalle.reduce((a,d)=>a+(d.intentos||0),0)}</td></tr></tfoot></table>
-   <p class="note">Las notas son sobre 10. Se aprueba un tema con ${APROB} o más. La columna del primer intento muestra el resultado antes de practicar más; la mejor nota cuenta para la calificación final. ${c.version?`Emitido con CIMA ${esc(verTxt(c.version))}.`:''}</p></section>`;}
+   <table class="tbl cert-dt"><thead><tr><th>Tema</th><th>Nota del primer intento</th><th>Mejor nota</th><th>Intentos</th></tr></thead><tbody>${c.detalle.map(d=>`<tr><td>${esc(nm(d.topic))}</td><td>${d.primera!=null?fmt(+d.primera,1):'—'}</td><td>${d.mejor==null?'<span class="note">pendiente</span>':`<b>${fmt(+d.mejor,1)}</b>${+d.mejor<APROB?' <span class="note">pendiente</span>':''}`}</td><td>${d.intentos??0}</td></tr>`).join('')}</tbody>
+   <tfoot><tr><td>Promedios · <b>la calificación final es el promedio de las mejores notas</b></td><td>${c.promedio_primer!=null?fmt(+c.promedio_primer,2):'—'}</td><td><b>${c.completo===false?'pendiente':fmt(+c.promedio,2)}</b></td><td>${c.detalle.reduce((a,d)=>a+(d.intentos||0),0)}</td></tr></tfoot></table>
+   <p class="note">Las notas son sobre 10. Se aprueba un tema con ${APROB} o más. La columna del primer intento muestra el resultado antes de practicar más; la mejor nota cuenta para la calificación final.${c.completo===false?` <b>Por completar:</b> la materia pide hoy ${c.temas} temas y hay ${c.aprobados} aprobados; la calificación final aparece cuando se aprueben todos.`:''}${c.actualizado_al?` Calificaciones actualizadas al ${esc(fmtStamp(c.actualizado_al))}`:''}</p></section>`;}
 function viewPerfil(main){
   const p=S.profile||{};
   main.append(el(`<div class="view"><header class="head"><p class="eyebrow">Mi perfil</p><h1>${esc(p.nombre)}</h1><p class="lead">${esc(p.email)} · carrera de ${esc(p.carrera||CFG.carrera)}</p></header>
    <section class="panel"><form id="pf" class="form-grid" novalidate><div class="field"><label for="p-n">Nombres y apellidos</label><input class="inp" id="p-n" value="${esc(p.nombre)}" maxlength="80"></div><div class="field"><label for="p-p">Paralelo</label><input class="inp" id="p-p" value="${esc(p.paralelo)}" maxlength="20"></div><div><button class="btn">Guardar cambios</button></div></form><p class="note" id="p-msg" hidden></p>
-   <p class="note">El nombre es el que aparecerá en tus certificados. Si necesitas cambiar tu correo o contraseña, pídeselo a tu docente.</p></section>${footer()}</div>`));
+   <p class="note">El nombre es el que aparecerá en tus certificados. Si necesitas cambiar tu correo, pídeselo a tu docente.</p></section>
+   <section class="panel"><div class="sec-head"><h2>Cambiar contraseña</h2><p>Mínimo 8 caracteres. Después de cambiarla, úsala la próxima vez que ingreses.</p></div><form id="pw" class="form-grid" novalidate><div class="field"><label for="pw-1">Contraseña nueva</label><input class="inp" id="pw-1" type="password" autocomplete="new-password" minlength="8"></div><div class="field"><label for="pw-2">Repite la contraseña nueva</label><input class="inp" id="pw-2" type="password" autocomplete="new-password"></div><div><button class="btn">Cambiar contraseña</button></div></form><p class="note" id="pw-msg" hidden></p></section>${footer()}</div>`));
+  $('#pw').addEventListener('submit',async e=>{e.preventDefault();const a=$('#pw-1').value,b=$('#pw-2').value,m=$('#pw-msg');m.hidden=false;
+    if(a.length<8){m.textContent='La contraseña debe tener al menos 8 caracteres.';return;}if(a!==b){m.textContent='Las contraseñas no coinciden.';return;}
+    const bt=$('#pw button');bt.disabled=true;try{await API.changePassword(a);m.textContent='Listo: tu contraseña quedó cambiada.';$('#pw-1').value=$('#pw-2').value='';}catch(x){m.textContent=errMsg(x);}bt.disabled=false;});
   $('#pf').addEventListener('submit',async e=>{e.preventDefault();const patch={nombre:$('#p-n').value.trim().replace(/\s+/g,' '),paralelo:$('#p-p').value.trim().toUpperCase()};const m=$('#p-msg');
     try{await API.updateProfile(S.user.id,patch);Object.assign(S.profile,patch);m.textContent='Cambios guardados.';}catch(x){m.textContent=errMsg(x);}m.hidden=false;renderTop();});
 }
