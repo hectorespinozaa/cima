@@ -758,3 +758,7 @@ svg.hist rect{fill:var(--data);opacity:.85}svg.hist .ax{stroke:var(--line);strok
 .cert-tbl th,.cert-tbl td{padding:6px 7px}.cert-tbl th:nth-child(3),.cert-tbl .cert-row td:nth-child(1),.cert-tbl .cert-row td:nth-child(3){font-family:var(--f-body);text-align:left}
 .cert-tbl .cert-ver{font-family:var(--f-body);font-weight:600;white-space:nowrap;color:var(--data)}
 @media print{.cert-det-page{padding:9mm 12mm}.cert-det-page .tbl th,.cert-det-page .tbl td{padding:3px 8px}.cert-det-page .note{font-size:11px;margin:6px 0 0}}
+/* v1.4.1: certificado en celular sin desborde lateral */
+.cert-det-page{overflow-x:auto}.cert-det-page .tbl td:first-child,.cert-det-page .tbl th{white-space:normal}
+@media (max-width:640px){.cert-det-page{padding:16px 12px}.cert-det-page .tbl{font-size:12px}.cert-det-page .tbl th,.cert-det-page .tbl td{padding:5px 6px}.cert-tools .btn{flex:1 1 auto}}
+@media (max-width:640px){.cert-foot{flex-direction:column-reverse;align-items:center;gap:14px}.cert-foot .sign,.cert-foot .code{text-align:center;justify-items:center}.cert-foot .code span{word-break:normal;overflow-wrap:anywhere}}
